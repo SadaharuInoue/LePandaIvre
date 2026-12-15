@@ -2,6 +2,17 @@ import type { Project } from "./types";
 
 export const projects: Project[] = [
   {
+    title: "まんぷくパンダ坂 — 食べて転がるアクションゲーム",
+    emoji: "🐼",
+    description:
+      "坂を転がり落ちるパンダを左右に操作するアクションゲーム。笹を食べて大きくなれば岩を砕けるけれど、太りすぎると生け垣のすき間を通れない。食べる・縮むのバランスを取りながらハイスコアを目指します。スマホのタッチ操作にも対応。",
+    tags: ["ブラウザゲーム", "アクション", "Canvas", "AI協働開発"],
+    link: {
+      label: "遊んでみる",
+      url: "/panda/",
+    },
+  },
+  {
     title: "月々1万円の罠 — リボ払い体験ゲーム",
     emoji: "💳",
     description:
