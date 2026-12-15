@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createGame, draw, step, H, W, type GameState, type Input } from "./engine";
+import { playSfx, setMuted, unlockAudio } from "./sound";
 
 type Screen = "title" | "playing" | "paused" | "over";
 
 const BEST_KEY = "manpuku-panda-best";
+const MUTE_KEY = "manpuku-panda-muted";
 
 export default function PandaGame() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -15,6 +17,20 @@ export default function PandaGame() {
   const [screen, setScreenState] = useState<Screen>("title");
   const [result, setResult] = useState({ score: 0, smashed: 0, eaten: 0, best: 0, newBest: false });
   const [best, setBest] = useState(0);
+  const [muted, setMutedState] = useState(false);
+
+  const toggleMute = useCallback(() => {
+    setMutedState((m) => {
+      const next = !m;
+      setMuted(next);
+      localStorage.setItem(MUTE_KEY, next ? "1" : "0");
+      if (!next) {
+        unlockAudio();
+        playSfx("eat");
+      }
+      return next;
+    });
+  }, []);
 
   const setScreen = useCallback((s: Screen) => {
     screenRef.current = s;
@@ -23,10 +39,15 @@ export default function PandaGame() {
 
   useEffect(() => {
     setBest(Number(localStorage.getItem(BEST_KEY) ?? 0));
+    const m = localStorage.getItem(MUTE_KEY) === "1";
+    setMutedState(m);
+    setMuted(m);
   }, []);
 
   const start = useCallback(() => {
     gameRef.current = createGame();
+    unlockAudio();
+    playSfx("start");
     setScreen("playing");
   }, [setScreen]);
 
@@ -47,6 +68,8 @@ export default function PandaGame() {
       const g = gameRef.current;
       if (screenRef.current === "playing") {
         step(g, dt, inputRef.current);
+        for (const s of g.sfx) playSfx(s, g.combo);
+        g.sfx.length = 0;
         if (g.over) {
           const prev = Number(localStorage.getItem(BEST_KEY) ?? 0);
           const newBest = g.score > prev;
@@ -73,6 +96,11 @@ export default function PandaGame() {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const k = e.key;
+      unlockAudio();
+      if (k === "m" || k === "M") {
+        toggleMute();
+        return;
+      }
       if (k === "ArrowLeft" || k === "a" || k === "A") {
         inputRef.current.left = true;
         gameRef.current.targetX = null;
@@ -114,7 +142,7 @@ export default function PandaGame() {
       window.removeEventListener("blur", blur);
       document.removeEventListener("visibilitychange", vis);
     };
-  }, [start, setScreen]);
+  }, [start, setScreen, toggleMute]);
 
   // タッチ／マウス：指の位置にパンダが寄っていく
   function pointerX(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -157,6 +185,15 @@ export default function PandaGame() {
             onPointerCancel={onPointerUp}
             aria-label="まんぷくパンダ坂のゲーム画面"
           />
+
+          <button
+            onClick={toggleMute}
+            className="absolute left-2 top-12 z-10 rounded-full bg-black/40 px-3 py-1 text-xs font-bold text-white"
+            aria-label={muted ? "効果音をオンにする" : "効果音をオフにする"}
+            aria-pressed={!muted}
+          >
+            {muted ? "🔇" : "🔊"}
+          </button>
 
           {screen === "playing" && (
             <button
@@ -215,7 +252,7 @@ export default function PandaGame() {
           <h2 className="font-bold">あそびかた</h2>
           <ul className="mt-3 space-y-2">
             <li>
-              <b>操作：</b>スマホは画面をなぞる、PCは ← → キー（またはマウス）。スペースで一時停止。
+              <b>操作：</b>スマホは画面をなぞる、PCは ← → キー（またはマウス）。スペースで一時停止、M で効果音のオン／オフ。
             </li>
             <li>
               🎋 <b>笹</b>：食べると大きくなる。パンダは時間がたつと消化して少しずつ縮む。

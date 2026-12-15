@@ -40,6 +40,8 @@ type Particle = {
   size: number;
 };
 
+export type Sfx = "eat" | "gold" | "chili" | "smash" | "hurt" | "pass" | "over";
+
 type Popup = { x: number; y: number; text: string; life: number; color: string };
 
 export type GameState = {
@@ -63,6 +65,7 @@ export type GameState = {
   time: number;
   over: boolean;
   smashed: number;
+  sfx: Sfx[]; // このフレームで鳴らす効果音（呼び出し側が取り出して空にする）
   eaten: number;
 };
 
@@ -90,6 +93,7 @@ export function createGame(): GameState {
     time: 0,
     over: false,
     smashed: 0,
+    sfx: [],
     eaten: 0,
   };
 }
@@ -184,7 +188,11 @@ function hurt(g: GameState, why: string) {
   g.speed = Math.max(SPEED_START, g.speed * 0.8);
   burst(g, g.x, PANDA_Y, "#ffffff", 18, 220);
   popup(g, g.x, PANDA_Y - g.r - 16, why, "#ff6b6b");
-  if (g.lives <= 0) g.over = true;
+  g.sfx.push("hurt");
+  if (g.lives <= 0) {
+    g.over = true;
+    g.sfx.push("over");
+  }
 }
 
 // ---- 1フレーム更新 ----
@@ -248,6 +256,7 @@ export function step(g: GameState, dt: number, input: Input) {
         g.combo += 1;
         const pts = 100 * g.combo;
         g.bonus += pts;
+        g.sfx.push("pass");
         popup(g, g.x, PANDA_Y - g.r - 12, `すり抜け +${pts}`, "#8fe3ff");
       }
       continue;
@@ -261,12 +270,14 @@ export function step(g: GameState, dt: number, input: Input) {
 
     switch (o.kind) {
       case "bamboo":
+        g.sfx.push("eat");
         g.r = Math.min(R_MAX, g.r + 1.6);
         g.eaten += 1;
         g.bonus += 10;
         burst(g, o.x, o.y, "#7bd389", 6, 90);
         break;
       case "gold":
+        g.sfx.push("gold");
         g.r = Math.min(R_MAX, g.r + 6);
         g.eaten += 1;
         g.bonus += 500;
@@ -275,6 +286,7 @@ export function step(g: GameState, dt: number, input: Input) {
         popup(g, o.x, o.y - 20, "金の笹 +500", "#ffd34d");
         break;
       case "chili":
+        g.sfx.push("chili");
         g.r = Math.max(R_MIN, g.r - 9);
         burst(g, o.x, o.y, "#ff5a3c", 14, 160);
         popup(g, o.x, o.y - 20, "からい！ちぢむ", "#ff8a6b");
@@ -283,6 +295,7 @@ export function step(g: GameState, dt: number, input: Input) {
         if (g.r >= o.r * 1.05) {
           g.combo += 1;
           g.smashed += 1;
+          g.sfx.push("smash");
           const pts = Math.round(o.r * 5) * g.combo;
           g.bonus += pts;
           g.r = Math.max(R_MIN, g.r - 0.8);
